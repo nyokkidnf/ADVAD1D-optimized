@@ -7,7 +7,10 @@ func update_crt_shader_quality(mat: ShaderMaterial) -> void:
 	# High Quality Base Settings
 	mat.set_shader_parameter("aberration", 0.02)
 	mat.set_shader_parameter("distort_intensity", 0.02)
-	mat.set_shader_parameter("static_noise_intensity", 0.01)
+	# Zero instead of a hair of flicker: the shader skips the static noise block entirely
+	# at 0 (one less random() per pixel everywhere), and +-1% was imperceptible anyway.
+	# play_glitch_effect still spikes it for the death glitch and settles back to 0.
+	mat.set_shader_parameter("static_noise_intensity", 0.0)
 
 	if GameManager.mobile_mode_active or OS.has_feature("web") or GameManager.force_web_mode:
 		# On Mobile, always apply the default optimization

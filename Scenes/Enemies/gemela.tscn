@@ -66,7 +66,8 @@ script = ExtResource("1_script")
 explosion_particles = ExtResource("5_particles")
 
 [node name="PointLight2D" type="PointLight2D" parent="."]
-scale = Vector2(11, 11)
+scale = Vector2(5, 5)
+range_item_cull_mask = 3
 energy = 1.2
 texture = SubResource("GradientTexture2D_light")
 

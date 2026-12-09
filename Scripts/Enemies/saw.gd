@@ -102,8 +102,8 @@ func _proximity_multiplier(distance: float) -> float:
 ## BOSS_STEER_ZONE of the boss_margin limit, harder the closer it gets.
 func _boss_push() -> Vector2:
 	var push: Vector2 = Vector2.ZERO
-	for boss in get_tree().get_nodes_in_group("bosses"):
-		if not boss.has_method("get_avoid_radius"):
+	for boss in GameManager.bosses:
+		if not is_instance_valid(boss) or not boss.has_method("get_avoid_radius"):
 			continue
 		var away: Vector2 = global_position - boss.global_position
 		var limit: float = boss.get_avoid_radius() + boss_margin
@@ -115,8 +115,8 @@ func _boss_push() -> Vector2:
 
 ## Never closer than boss_margin to a boss's edge (it used to fly under them).
 func _keep_out_of_bosses() -> void:
-	for boss in get_tree().get_nodes_in_group("bosses"):
-		if not boss.has_method("get_avoid_radius"):
+	for boss in GameManager.bosses:
+		if not is_instance_valid(boss) or not boss.has_method("get_avoid_radius"):
 			continue
 		var radius: float = boss.get_avoid_radius()
 		if radius <= 0.0:

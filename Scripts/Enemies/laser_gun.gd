@@ -43,6 +43,10 @@ var _cooldown_scale: float = 1.0
 var _beam_time: float = 0.0
 ## True once this shot's beam has hit the player's laser shield (counted once per shot).
 var _shield_blocked: bool = false
+## Where this shot's beam ends (the first wall), cast once when the shot starts: the gun
+## neither moves nor turns while charging or firing, so re-running the exclusion loop
+## every tick gave the same answer over and over.
+var _beam_end: Vector2
 ## The walls are usually off camera (the arena is wider than the view), so a small icon
 ## with an arrow sits on the screen edge at the gun's height while it can't be seen.
 var _edge_marker: Node2D
@@ -131,7 +135,7 @@ func _charge(delta: float) -> void:
 	# The aim line blinks faster as the shot gets closer (game time, so time slow slows it)
 	var urgency: float = 1.0 - clampf(_timer / charge_time, 0.0, 1.0)
 	var blink: float = absf(sin(_beam_time * (8.0 + 30.0 * urgency)))
-	_set_line(aim_line, _cast_beam())
+	_set_line(aim_line, _beam_end)
 	aim_line.modulate.a = 0.35 + 0.45 * blink
 	if _timer <= 0.0:
 		_start_fire()
@@ -140,7 +144,7 @@ func _charge(delta: float) -> void:
 func _fire(delta: float) -> void:
 	_timer -= delta
 	_beam_time += delta
-	var end: Vector2 = _hit_player(muzzle.global_position, _cast_beam())
+	var end: Vector2 = _hit_player(muzzle.global_position, _beam_end)
 	_destroy_enemies(muzzle.global_position, end)
 	_set_line(beam_glow, end)
 	_set_line(beam_core, end)
@@ -163,6 +167,9 @@ func _start_charge() -> void:
 	_state = State.CHARGE
 	_timer = charge_time
 	_beam_time = 0.0
+	# The gun neither moves nor turns while charging or firing, and only walls (static)
+	# stop the beam, so the shot's end is cast once here and reused every tick
+	_beam_end = _cast_beam()
 	aim_line.visible = true
 	sprite.play(&"charge")
 	charge_sound.play()
@@ -173,6 +180,9 @@ func _start_fire() -> void:
 	_timer = fire_time
 	_beam_time = 0.0
 	_shield_blocked = false
+	# Cast again at the shot's start: cheap (once per shot) and exact even if anything
+	# between the charge and the fire changed what stands in front of the muzzle
+	_beam_end = _cast_beam()
 	aim_line.visible = false
 	beam_glow.visible = true
 	beam_core.visible = true

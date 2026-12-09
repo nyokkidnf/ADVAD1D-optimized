@@ -37,6 +37,11 @@ var boss_checkpoint_health: int = -1
 ## PhaseManager, survives the reloads; cleared by a new run and by the test room cinematic.
 ## Not saved to disk.
 var post_boss_phases: bool = false
+## Live boss nodes: saw_boss.gd registers itself here in _ready and unregisters in
+## _exit_tree. Enemy ships and saws iterate this instead of querying the "bosses" group
+## every physics tick (get_nodes_in_group allocates a fresh array per call). It mirrors
+## tree membership, so it is never cleared here. Not saved to disk.
+var bosses: Array[Node] = []
 var arena_names: Array[String] = ["Arena 1", "Arena 2", "Arena 3", "Arena 4"]
 ## UI colour of each arena (ArenaUiTint), as a hue rotation in degrees of the original
 ## cyan/blue UI: arena 1 = 0 (blue), arena 2 = -60 (green), arena 3 = 180 (red),
@@ -91,6 +96,10 @@ var arcade_mode_active: bool = false
 
 #this bool validate the shaders optimization in pc
 var pc_optimize_shaders: bool = false
+## While true, the boot-time hardware detection decides pc_optimize_shaders (a weak GPU
+## or a laptop on battery turns the light shader path on). Touching the settings panel's
+## shader button turns this off for good: from then on the saved value rules. Saved.
+var pc_optimize_shaders_auto: bool = true
 ## The CRT shader's roll (bands scrolling down the screen), in every scene. Toggled from
 ## the main menu settings panel; ShaderManager applies it. Lightweight paths never roll.
 var crt_roll_enabled: bool = true
@@ -183,6 +192,10 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		browser_support = true
 	load_data()
+	# Weak hardware lowers the CRT quality at boot, unless the player took over the
+	# shader toggle in the settings panel (pc_optimize_shaders_auto, saved).
+	if pc_optimize_shaders_auto and _is_weak_hardware():
+		pc_optimize_shaders = true
 	# Always English unless the player picked Spanish (not the system's language)
 	TranslationServer.set_locale(language)
 	# Saves from before the arena tracker: NEW GROUND means arena 2 was already reached
@@ -190,6 +203,34 @@ func _ready() -> void:
 		mark_arena_visited(1)
 	# Deaths from before the "die 1000 times" achievement count too (no toast at boot)
 	AchievementManager.raise_stat(&"deaths", deaths_count, true)
+
+## True when the GPU is too weak for the full CRT path: software renderers and the
+## entry-level integrated GPUs (Apollo/Gemini Lake class, the Celeron/Pentium N/J
+## series) the game stutters on. Only consulted while pc_optimize_shaders_auto is
+## true; the settings panel's shader button turns auto off for good. Godot 4 has no
+## portable power/battery API (OS.get_power_state was removed before 4.0), so a laptop
+## on battery is not detected here -- the adapter name is the signal.
+func _is_weak_hardware() -> bool:
+	if OS.has_feature("web"):
+		return false  # Web builds already take the low quality path (ShaderManager)
+	var os_name := OS.get_name()
+	if os_name == "Android" or os_name == "iOS":
+		return false  # Phones and tablets take the mobile path
+	var adapter := RenderingServer.get_video_adapter_name().to_lower()
+	# Software renderers: no real GPU at all
+	var software := ["llvmpipe", "swrast", "swiftshader", "basic render", "basic display"]
+	for renderer in software:
+		if adapter.contains(renderer):
+			return true
+	# Entry-level Intel integrated GPUs (the Celeron N4120's UHD 600 and its peers)
+	var weak_intel := [
+		"uhd graphics 600", "uhd graphics 605", "uhd graphics 610",
+		"hd graphics 500", "hd graphics 505", "hd graphics 510"
+	]
+	for gpu in weak_intel:
+		if adapter.contains(gpu):
+			return true
+	return false
 
 func _preload_heavy_scenes():
 	if browser_support or OS.has_feature("web"):
@@ -306,6 +347,7 @@ func save_data():
 			"mobile_layout": mobile_layout,
 			"retro_shader_active": retro_shader_active,
 			"pc_optimize_shaders": pc_optimize_shaders,
+			"pc_optimize_shaders_auto": pc_optimize_shaders_auto,
 			"crt_roll_enabled": crt_roll_enabled,
 			"music_volume": music_volume_percent,
 			"sfx_volume": sfx_volume_percent,
@@ -398,6 +440,9 @@ func load_data():
 	if data and "pc_optimize_shaders" in data:
 		pc_optimize_shaders = bool(data["pc_optimize_shaders"])
 		_log_message(["loaded pc optimize shaders in save data: ", pc_optimize_shaders])
+
+	if data and "pc_optimize_shaders_auto" in data:
+		pc_optimize_shaders_auto = bool(data["pc_optimize_shaders_auto"])
 
 	if data and "crt_roll_enabled" in data:
 		crt_roll_enabled = bool(data["crt_roll_enabled"])
@@ -512,7 +557,7 @@ func play_glitch_effect(crt_material):
 		tween.chain().tween_property(crt_material, "shader_parameter/aberration", -1.0, 0.1)
 		tween.chain().tween_property(crt_material, "shader_parameter/aberration", 0.01, 0.1)
 		tween.parallel().tween_property(crt_material, "shader_parameter/distort_intensity", 0.01, 0.1)
-		tween.parallel().tween_property(crt_material, "shader_parameter/static_noise_intensity", 0.01, 0.1)
+		tween.parallel().tween_property(crt_material, "shader_parameter/static_noise_intensity", 0.0, 0.1)
 
 	return tween
 	

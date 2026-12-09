@@ -56,6 +56,8 @@ var _aims: Array[Line2D] = []
 var _glows: Array[Line2D] = []
 var _cores: Array[Line2D] = []
 var _beam_shape: RectangleShape2D = RectangleShape2D.new()
+## Reused so the four beams' per-tick shape queries don't allocate fresh parameters.
+var _shape_query: PhysicsShapeQueryParameters2D
 ## Bosses already hurt by the current volley.
 var _bosses_hit: Array[Node] = []
 
@@ -223,12 +225,15 @@ func _destroy_targets(from: Vector2, to: Vector2) -> void:
 	if length <= 0.0:
 		return
 	_beam_shape.size = Vector2(length, hit_width)
-	var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
-	query.shape = _beam_shape
-	query.transform = Transform2D((to - from).angle(), (from + to) * 0.5)
-	query.collide_with_areas = true
-	query.collide_with_bodies = true
-	for hit in get_world_2d().direct_space_state.intersect_shape(query, 32):
+	# Parameters reused across the four beams' per-tick queries: fresh ones per beam were
+	# garbage (the shape is shared, only its size and the transform change per beam)
+	if not _shape_query:
+		_shape_query = PhysicsShapeQueryParameters2D.new()
+		_shape_query.collide_with_areas = true
+		_shape_query.collide_with_bodies = true
+	_shape_query.shape = _beam_shape
+	_shape_query.transform = Transform2D((to - from).angle(), (from + to) * 0.5)
+	for hit in get_world_2d().direct_space_state.intersect_shape(_shape_query, 32):
 		var target: Object = hit.collider
 		if not (target is Node):
 			continue

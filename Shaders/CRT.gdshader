@@ -122,7 +122,13 @@ void fragment() {
     float roll_line = 0.0;
     vec2 roll_uv = vec2(0.0);
 
-    if ((roll || noise_opacity > 0.0) && !low_quality) {
+    // The arenas run no roll at all (roll_size and roll_speed both 0): with them at 0
+    // the sin() argument is sin(0), roll_line stays exactly 0 and the grain tied to it
+    // (below) mixes in nothing. Skipping the block on those scenes drops 2 sin() per
+    // pixel here plus noise()'s 4 random()s there, at zero visual cost.
+    bool roll_active = roll_size > 0.0 || roll_speed != 0.0;
+
+    if ((roll || noise_opacity > 0.0) && !low_quality && roll_active) {
         float time = roll ? TIME : 0.0;
         roll_line = smoothstep(0.3, 0.9, sin(uv.y * roll_size - (time * roll_speed)));
         roll_line *= roll_line * smoothstep(0.3, 0.9, sin(uv.y * roll_size * roll_variation - (time * roll_speed * roll_variation)));
@@ -182,8 +188,10 @@ void fragment() {
         text.rgb = mix(text.rgb, text.rgb * vec3(scan), scanlines_opacity);
     }
 
-    // Apply noise
-    if (!low_quality && noise_opacity > 0.0) {
+    // Apply noise. nl is scaled by roll_line, which only the roll block above can make
+    // non-zero: without roll_active this block mixes nothing but still burns noise()'s
+    // random()s per pixel, so it is skipped there too (same output, less work).
+    if (!low_quality && noise_opacity > 0.0 && roll_active) {
         float n = smoothstep(0.4, 0.5, noise(uv * vec2(2.0, 200.0) + vec2(10.0, TIME * noise_speed)));
         float nl = n * roll_line * clamp(random((ceil(uv * resolution) / resolution) + vec2(TIME * 0.8, 0.0)).x + 0.8, 0.0, 1.0);
         text.rgb = clamp(mix(text.rgb, text.rgb + nl, noise_opacity), vec3(0.0), vec3(1.0));

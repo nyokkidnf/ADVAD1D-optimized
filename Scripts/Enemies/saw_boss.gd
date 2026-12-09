@@ -195,6 +195,12 @@ var _cooldown_scale: float = 1.0
 var _player: Node2D
 var _health_bar: BossHealthBar
 var _beam_shape: RectangleShape2D = RectangleShape2D.new()
+## Reused physics query parameters: the beam phase casts ~30 rays and a few shapes per
+## tick, and building fresh parameters (and exclude arrays) for each was pure garbage.
+var _ray_query: PhysicsRayQueryParameters2D
+var _exclude_rids: Array[RID] = []
+var _shape_query: PhysicsShapeQueryParameters2D
+var _shape_exclude: Array[RID] = []
 ## Per cannon: [aim line (Line2D), glow (Polygon2D), core (Polygon2D)]
 var _beam_lines: Array = []
 ## Per beam: its sweep arrows (Polygon2D), one per SWEEP_ARROW_DISTANCES.
@@ -219,6 +225,9 @@ func setup(config: Dictionary) -> void:
 
 func _ready() -> void:
 	add_to_group("bosses")
+	# Mirrored in GameManager's list, which enemy ships and saws iterate every tick instead
+	# of querying the group (get_nodes_in_group allocates a fresh array per call)
+	GameManager.bosses.append(self)
 	area_entered.connect(_on_area_entered)
 	health = max_health
 	_home = global_position
@@ -234,6 +243,13 @@ func _ready() -> void:
 	if show_health_bar and not is_mini:
 		_build_health_bar()
 	_enter()
+
+
+## Unregisters from GameManager's boss list. Guarded: on shutdown an autoload may already
+## be freed, and the readers skip invalid entries anyway.
+func _exit_tree() -> void:
+	if is_instance_valid(GameManager):
+		GameManager.bosses.erase(self)
 
 
 func _uses_checkpoint() -> bool:
@@ -558,10 +574,13 @@ func _aim_rush() -> void:
 	if to_player.length() > 1.0:
 		_rush_dir = to_player.normalized()
 	var radius: float = get_avoid_radius()
+	# The rush never travels further than the player's spot plus the overshoot, once the
+	# wall margin is taken off, so the rays can stop there: anything past it clamps away.
+	var rush_limit: float = to_player.length() + rush_overshoot + radius + rush_wall_margin
 	var room: float = INF
 	for side: float in [0.0, -1.0, 1.0]:
 		var origin: Vector2 = global_position + _rush_dir.orthogonal() * radius * side
-		room = minf(room, (_cast(origin, _rush_dir) - origin).dot(_rush_dir))
+		room = minf(room, (_cast(origin, _rush_dir, rush_limit) - origin).dot(_rush_dir))
 	room -= radius + rush_wall_margin
 	_rush_distance = clampf(to_player.length() + rush_overshoot, 0.0, maxf(room, 0.0))
 
@@ -669,20 +688,30 @@ func _muzzle(index: int) -> Vector2:
 
 ## Where a beam from `from` along `dir` ends: the first wall (StaticBody2D). It goes
 ## through every other body (the player's body included: their Hitbox is tested apart).
-func _cast(from: Vector2, dir: Vector2) -> Vector2:
+## `max_distance` caps how far the ray flies (-1: the full beam_range); callers that only
+## care about a shorter span pass it so the ray doesn't waste the whole range casting.
+func _cast(from: Vector2, dir: Vector2, max_distance: float = -1.0) -> Vector2:
 	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-	var to: Vector2 = from + dir * beam_range
-	var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(from, to, 1)
-	query.collide_with_areas = false
-	var exclude: Array[RID] = []
+	var length: float = beam_range if max_distance < 0.0 else max_distance
+	var to: Vector2 = from + dir * length
+	# Parameters and the exclude array are reused between calls: the beam phase casts ~30
+	# rays a tick, and building fresh ones for each was pure garbage.
+	if not _ray_query:
+		_ray_query = PhysicsRayQueryParameters2D.new()
+		_ray_query.collision_mask = 1
+		_ray_query.collide_with_areas = false
+		_ray_query.exclude = _exclude_rids
+	_ray_query.from = from
+	_ray_query.to = to
+	_exclude_rids.clear()
 	for i in 12:
-		query.exclude = exclude
-		var hit: Dictionary = space.intersect_ray(query)
+		_ray_query.exclude = _exclude_rids
+		var hit: Dictionary = space.intersect_ray(_ray_query)
 		if hit.is_empty():
 			return to
 		if hit.collider is StaticBody2D:
 			return hit.position
-		exclude.append(hit.rid)
+		_exclude_rids.append(hit.rid)
 	return to
 
 
@@ -710,13 +739,17 @@ func _hit_player(from: Vector2, to: Vector2, dir: Vector2) -> Vector2:
 ## and the beam touches it every frame, so only while it isn't dying already.
 func _destroy_targets(from: Vector2, to: Vector2, dir: Vector2) -> void:
 	_beam_shape.size = Vector2(from.distance_to(to), beam_width)
-	var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
-	query.shape = _beam_shape
-	query.transform = Transform2D(dir.angle(), (from + to) * 0.5)
-	query.collide_with_areas = true
-	query.collide_with_bodies = false
-	query.exclude = [get_rid()]
-	for hit in get_world_2d().direct_space_state.intersect_shape(query, 16):
+	# Parameters reused like _ray_query: one shape query per beam per tick
+	if not _shape_query:
+		_shape_query = PhysicsShapeQueryParameters2D.new()
+		_shape_query.collide_with_areas = true
+		_shape_query.collide_with_bodies = false
+	_shape_query.shape = _beam_shape
+	_shape_query.transform = Transform2D(dir.angle(), (from + to) * 0.5)
+	_shape_exclude.clear()
+	_shape_exclude.append(get_rid())
+	_shape_query.exclude = _shape_exclude
+	for hit in get_world_2d().direct_space_state.intersect_shape(_shape_query, 16):
 		var target: Object = hit.collider
 		if not target is Node:
 			continue
@@ -808,13 +841,17 @@ func _make_beam(color: Color) -> Polygon2D:
 func _set_beam(beam: Polygon2D, from: Vector2, dir: Vector2, reach: float, width: float) -> void:
 	var side: Vector2 = dir.orthogonal() * (width * 0.5)
 	var start: float = (from - global_position).dot(dir)
+	# The drawn edge is clamped to reach + width * 4 anyway, so the edge rays never need to
+	# fly the full beam_range: stopping them at that limit gives the same polygon with much
+	# shorter rays (the 5000-unit edge rays were most of the beam phase's casting).
+	var edge_limit: float = reach + width * 4.0
 	var ends: Array[Vector2] = []
 	for offset: Vector2 in [-side, side]:
 		var origin: Vector2 = global_position + offset
-		var edge_reach: float = (_cast(origin, dir) - origin).dot(dir)
+		var edge_reach: float = (_cast(origin, dir, edge_limit) - origin).dot(dir)
 		# An edge that slips past a corner (or misses every wall) isn't drawn further than
 		# a little past the centre's hit: shorter is fine, poking out isn't
-		edge_reach = clampf(edge_reach, start, reach + width * 4.0)
+		edge_reach = clampf(edge_reach, start, edge_limit)
 		ends.append(origin + dir * edge_reach)
 	beam.polygon = PackedVector2Array([to_local(from - side), to_local(ends[0]),
 			to_local(ends[1]), to_local(from + side)])

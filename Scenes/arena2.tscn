@@ -328,12 +328,14 @@ asteroids_explosion_particles = ExtResource("3_d1ilt")
 arena_index = 1
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=805079355]
+light_mask = 2
 material = SubResource("ShaderMaterial_s8vy0")
 position = Vector2(-15, 1446)
 scale = Vector2(9.67856, 9.7983)
 texture = ExtResource("6_p2wjv")
 
 [node name="BackgroundWaves" type="Sprite2D" parent="Sprite2D" unique_id=2130803608]
+light_mask = 2
 material = SubResource("ShaderMaterial_waves")
 texture = ExtResource("6_p2wjv")
 script = ExtResource("47_waves_script")
@@ -349,6 +351,7 @@ sprite_frames = SubResource("SpriteFrames_ee4r6")
 frame_progress = 0.11896144
 
 [node name="PointLight2D" type="PointLight2D" parent="LaserWallAnimation" unique_id=2005219912]
+range_item_cull_mask = 3
 position = Vector2(1.163971, 0.7857628)
 scale = Vector2(0.78052336, 0.550036)
 energy = 3.59
@@ -436,6 +439,7 @@ energy = 0.2
 texture = SubResource("GradientTexture2D_b3802")
 
 [node name="Rightlight" type="PointLight2D" parent="MainLight2D" unique_id=36411309]
+range_item_cull_mask = 3
 position = Vector2(64.8136, 9.81579)
 rotation = -3.12224
 scale = Vector2(0.422627, 0.347391)
@@ -444,6 +448,7 @@ energy = 0.5
 texture = SubResource("GradientTexture2D_fevyy")
 
 [node name="Leftlight" type="PointLight2D" parent="MainLight2D" unique_id=571429207]
+range_item_cull_mask = 3
 position = Vector2(-66.00178, 6.861576)
 rotation = 1.58322
 scale = Vector2(0.303801, 0.425917)
@@ -452,6 +457,7 @@ energy = 0.5
 texture = SubResource("GradientTexture2D_fevyy")
 
 [node name="UpLightRight" type="PointLight2D" parent="MainLight2D" unique_id=1047623433]
+range_item_cull_mask = 3
 position = Vector2(66.666664, 5.28043)
 rotation = 1.5478803
 scale = Vector2(0.36698, 0.184983)
@@ -459,6 +465,7 @@ skew = 0.292145
 texture = SubResource("GradientTexture2D_hibaj")
 
 [node name="UpLightLeft" type="PointLight2D" parent="MainLight2D" unique_id=1902912502]
+range_item_cull_mask = 3
 position = Vector2(-67.15427, 5.877088)
 rotation = -1.5534201
 scale = Vector2(0.392089, -0.154698)
@@ -466,6 +473,7 @@ skew = -0.251327
 texture = SubResource("GradientTexture2D_hibaj")
 
 [node name="BottomLight" type="PointLight2D" parent="MainLight2D" unique_id=499554263]
+range_item_cull_mask = 3
 texture_filter = 2
 position = Vector2(-0.53191483, 52.86396)
 scale = Vector2(1.7258972, 0.80249846)

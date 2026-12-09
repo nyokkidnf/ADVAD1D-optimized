@@ -96,6 +96,8 @@ func _ready() -> void:
 			GameManager.retro_shader_active = on
 		else:
 			GameManager.pc_optimize_shaders = on
+			# The player took over: the boot-time hardware detection steps aside for good
+			GameManager.pc_optimize_shaders_auto = false
 		_save()
 		ShaderManager.refresh_current_scene()
 		_update_roll_button()
