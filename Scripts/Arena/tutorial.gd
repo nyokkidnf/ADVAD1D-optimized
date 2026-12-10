@@ -120,19 +120,16 @@ func _process(_delta: float) -> void:
 
 func _on_death_zone_area_entered(area: Area2D) -> void:
 	if area.is_in_group("asteroides"):
-		var asteroids_exp_instance = asteroids_explosion_particles.instantiate()
-		asteroids_exp_instance.global_position = area.global_position
-		call_deferred("add_child", asteroids_exp_instance)
+		ParticlePool.acquire(asteroids_explosion_particles, self, area.global_position)
 		area.queue_free()
 
 func _on_laser_zone_area_entered(area: Area2D) -> void:
 	if area.is_in_group("lasers"):
 		if laser_explosion_particles:
-			var laser_exp_instance = laser_explosion_particles.instantiate()
-			laser_exp_instance.global_position = area.global_position
-			call_deferred("add_child", laser_exp_instance)
+			ParticlePool.acquire(laser_explosion_particles, self, area.global_position)
 		
-		area.queue_free()
+		# Tutorials only fly the player's lasers (PlayerLaserPool).
+		PlayerLaserPool.release(area)
 		
 func _on_player_died() -> void:
 	tutorial_timer.stop()

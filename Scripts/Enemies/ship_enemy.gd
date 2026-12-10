@@ -208,7 +208,8 @@ func _dispose_laser(laser: Area2D) -> void:
 	if laser.has_method("deactivate"):
 		EnemyLaserPool.release(laser)
 	else:
-		laser.queue_free()
+		# The player's and ally saws' lasers are pooled by PlayerLaserPool too.
+		PlayerLaserPool.release(laser)
 
 func die_and_respawn():
 	if is_dying:
@@ -220,10 +221,8 @@ func die_and_respawn():
 	collision_shape.set_deferred("disabled", true)
 	shoot_marker.set_deferred("disabled", true)
 	
-	var particles_instance = explosion_particles.instantiate()
+	var particles_instance = ParticlePool.acquire(explosion_particles, get_parent(), global_position)
 	ArenaEnemySkin.apply(particles_instance)
-	particles_instance.global_position = global_position
-	get_parent().call_deferred("add_child", particles_instance)
 	
 	hide()
 	get_tree().current_scene.add_child(explosion_sound)
@@ -252,10 +251,8 @@ func die_silently():
 
 	hide()
 	
-	var particles_instance = explosion_particles.instantiate()
+	var particles_instance = ParticlePool.acquire(explosion_particles, get_parent(), global_position)
 	ArenaEnemySkin.apply(particles_instance)
-	particles_instance.global_position = global_position
-	get_parent().call_deferred("add_child", particles_instance)
 	
 	get_tree().current_scene.add_child(explosion_sound)
 	explosion_sound.play()

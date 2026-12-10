@@ -12,8 +12,18 @@ const ARENA_SHEETS: Dictionary = {
 ## The original cyan sheet, read once from the frames.
 static var _original_sheet: Texture2D
 
+## True when this portal came from PortalPool: it recycles itself instead of queue_free-ing,
+## and PortalPool replays it through pool_fire(). Un-pooled use keeps the old _ready flow.
+var _pooled: bool = false
+
 
 func _ready() -> void:
+	if not _pooled:
+		_play_burst()
+
+
+## Pop in, hold, pop out, then finish (recycle if pooled, else free).
+func _play_burst() -> void:
 	_apply_arena_sheet()
 	scale = Vector2.ZERO
 	play()
@@ -21,8 +31,19 @@ func _ready() -> void:
 	tween.tween_property(self, "scale", Vector2(5, 5), 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_interval(0.1)
 	tween.tween_property(self, "scale", Vector2.ZERO, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tween.finished.connect(_on_portal_done)
 
-	tween.finished.connect(queue_free)
+
+## PortalPool re-arm: rebuild the pop-in/out tween and re-dress for the current arena.
+func pool_fire() -> void:
+	_play_burst()
+
+
+func _on_portal_done() -> void:
+	if _pooled:
+		PortalPool.recycle(self)
+	else:
+		queue_free()
 
 
 ## Points the frames (AtlasTextures shared by every portal) at the current arena's sheet.

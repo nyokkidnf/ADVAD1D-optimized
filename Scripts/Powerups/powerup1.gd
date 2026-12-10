@@ -12,7 +12,6 @@ extends Area2D
 @onready var shoot_timer: Timer = $ShootTimer
 @onready var laser_sound: AudioStreamPlayer2D = $LsrSound
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
-@onready var laser_scene = preload("res://Scenes/laser.tscn")
 
 #muzzles
 @onready var muzzle1: Marker2D = $Marker2D1
@@ -59,11 +58,8 @@ func shoot():
 		
 		for muzzle in muzzles:
 			laser_sound.play()
-			var laser_instance = laser_scene.instantiate()
-			get_parent().add_child(laser_instance)
-			laser_instance.global_position = muzzle.global_position
 			var fire_direction = global_position.direction_to(muzzle.global_position)
-			laser_instance.start(fire_direction)
+			PlayerLaserPool.acquire(get_parent(), muzzle.global_position, fire_direction)
 			
 		shoot_timer.start()
 

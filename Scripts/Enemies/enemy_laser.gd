@@ -92,9 +92,7 @@ func _physics_process(delta: float) -> void:
 func _spawn_impact_particles(at: Vector2) -> void:
 	if not enemy_laser_particles:
 		return
-	var particles = enemy_laser_particles.instantiate()
-	particles.global_position = at
-	get_parent().call_deferred("add_child", particles)
+	ParticlePool.acquire(enemy_laser_particles, get_parent(), at)
 
 func set_direction(new_direction: Vector2):
 	direction = new_direction

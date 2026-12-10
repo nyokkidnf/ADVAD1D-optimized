@@ -140,26 +140,25 @@ func _on_death_zone_area_entered(area: Area2D) -> void:
 		# Arenas 2 and 3 have death zones in plain sight (arena 3's bridge zone starts right
 		# under the gate), so the asteroid explodes instead of vanishing
 		if arena_index >= 1 and asteroids_explosion_particles:
-			var ast_exp_instance = asteroids_explosion_particles.instantiate()
-			ast_exp_instance.global_position = area.global_position
-			call_deferred("add_child", ast_exp_instance)
+			ParticlePool.acquire(asteroids_explosion_particles, self, area.global_position)
 			
 		area.queue_free()
 
 func _on_laser_zone_area_entered(area: Area2D) -> void:
 	if area.is_in_group("lasers"):
 		if laser_explosion_particles:
-			var laser_exp_instance = laser_explosion_particles.instantiate()
-			laser_exp_instance.global_position = area.global_position
-			call_deferred("add_child", laser_exp_instance)
+			ParticlePool.acquire(laser_explosion_particles, self, area.global_position)
 		
-		area.queue_free()
+		# A deflected enemy laser is in the lasers group too (the shield re-tags it), so it
+		# goes back to EnemyLaserPool; the rest are the player's (PlayerLaserPool).
+		if area.has_method("deactivate"):
+			EnemyLaserPool.release(area)
+		else:
+			PlayerLaserPool.release(area)
 	
 	elif area.is_in_group("enemy_laser"):
 		if enemy_laser_explosion:
-			var enemy_laser_exp_instance = enemy_laser_explosion.instantiate()
-			enemy_laser_exp_instance.global_position = area.global_position
-			call_deferred("add_child", enemy_laser_exp_instance)
+			ParticlePool.acquire(enemy_laser_explosion, self, area.global_position)
 
 		EnemyLaserPool.release(area)
 		

@@ -886,11 +886,12 @@ func _on_area_entered(area: Area2D) -> void:
 			_player.die()
 		return
 	if area.is_in_group("lasers"):
-		# Enemy lasers deflected by the shield belong to EnemyLaserPool
+		# Enemy lasers deflected by the shield belong to EnemyLaserPool; the rest are
+		# the player's / ally saws' lasers (PlayerLaserPool).
 		if area.has_method("deactivate"):
 			EnemyLaserPool.release(area)
 		else:
-			area.queue_free()
+			PlayerLaserPool.release(area)
 		take_damage(1, area.global_position)
 	elif area.is_in_group("allies") and area.has_method("die") and not area.get("is_dying"):
 		area.die()
@@ -1081,9 +1082,9 @@ func _death_sequence() -> void:
 
 func _explode_at(spot: Vector2) -> void:
 	if explosion_particles:
-		var particles: Node2D = explosion_particles.instantiate()
-		get_parent().add_child(particles)
-		particles.global_position = spot
+		var particles = ParticlePool.acquire(explosion_particles, get_parent(), spot)
+		# A pooled burst may carry another arena's colours: dress it for this one.
+		ArenaEnemySkin.apply(particles)
 	var sound: AudioStreamPlayer2D = EXPLOSION_SOUND.instantiate()
 	get_tree().current_scene.add_child(sound)
 	sound.global_position = spot

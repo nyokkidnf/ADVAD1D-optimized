@@ -49,9 +49,7 @@ func explode() -> void:
 		return
 	_exploded = true
 	if explosion_scene:
-		var asteroid_explosion = explosion_scene.instantiate()
-		asteroid_explosion.global_position = global_position
-		get_parent().call_deferred("add_child", asteroid_explosion)
+		ParticlePool.acquire(explosion_scene, get_parent(), global_position)
 
 	if asteroid_explosion_sound:
 		var sound_instance = asteroid_explosion_sound.instantiate()

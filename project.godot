@@ -1,11 +1,3 @@
-; Engine configuration file.
-; It's best edited using the editor UI and not directly,
-; since the parameters that go here are not all obvious.
-;
-; Format:
-;   [section] ; section goes between []
-;   param=value ; assign values to parameters
-
 config_version=5
 
 [animation]
@@ -14,7 +6,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 [application]
 
-config/name="Advad"
+config/name="Advad Optimized"
 config/version="0.1.5.0"
 run/main_scene="res://Scenes/spash_screen.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
@@ -44,6 +36,9 @@ DiscordRPCLoader="*res://addons/discord-rpc-gd/nodes/discord_autoload.gd"
 MainManager="*uid://hhs0k5eaobg1"
 WebOptimizer="*res://Autoloads/web_optimizer.gd"
 EnemyLaserPool="*res://Autoloads/enemy_laser_pool.gd"
+PlayerLaserPool="*res://Autoloads/player_laser_pool.gd"
+ParticlePool="*res://Autoloads/particle_pool.gd"
+PortalPool="*res://Autoloads/portal_pool.gd"
 FontManager="*res://Autoloads/font_manager.gd"
 DebugMenu="*res://Autoloads/debug_menu.gd"
 MobileOptimizer="*res://Autoloads/mobile_optimizer.gd"

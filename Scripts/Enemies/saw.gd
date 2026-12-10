@@ -134,11 +134,12 @@ func _on_area_entered(area: Area2D) -> void:
 		return
 	if (area.is_in_group("lasers") or area.is_in_group("enemies_death") or area.is_in_group("allies")):
 		if area.is_in_group("lasers"):
-			# Enemy lasers deflected by the shield belong to EnemyLaserPool
+			# Enemy lasers deflected by the shield belong to EnemyLaserPool; the rest are
+			# the player's / ally saws' lasers (PlayerLaserPool).
 			if area.has_method("deactivate"):
 				EnemyLaserPool.release(area)
 			else:
-				area.queue_free()
+				PlayerLaserPool.release(area)
 			GameManager.add_score(200)
 		# Only saws the player destroys count (the arena's death zone doesn't)
 		if not area.is_in_group("enemies_death"):
@@ -151,10 +152,8 @@ func die_and_respawn():
 	is_dying = true
 	collision_shape.set_deferred("disabled", true)
 	
-	var saw_particles_instance = saw_particles.instantiate()
+	var saw_particles_instance = ParticlePool.acquire(saw_particles, get_parent(), global_position)
 	ArenaEnemySkin.apply(saw_particles_instance)
-	add_sibling(saw_particles_instance)
-	saw_particles_instance.position = position
 	
 	hide()
 	get_tree().current_scene.add_child(metal_sound)
@@ -180,10 +179,8 @@ func die_silently():
 
 	hide()
 	
-	var saw_particles_instance = saw_particles.instantiate()
+	var saw_particles_instance = ParticlePool.acquire(saw_particles, get_parent(), global_position)
 	ArenaEnemySkin.apply(saw_particles_instance)
-	add_sibling(saw_particles_instance)
-	saw_particles_instance.position = position
 	
 	get_tree().current_scene.add_child(metal_sound)
 	metal_sound.play()

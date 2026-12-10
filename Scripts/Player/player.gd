@@ -65,7 +65,6 @@ signal died
 signal dash(direction: Vector2)
 
 #init script variables
-var laser_scene = preload("res://Scenes/laser.tscn")
 var can_shoot: bool = true
 var player_died: bool = false
 var is_dashing: bool = false
@@ -78,6 +77,9 @@ var hitbox_disabled: bool = false
 var _afterimage_timer: float = 0.0
 ## Afterimages still to leave in the current dash.
 var _afterimages_left: int = 0
+## Recycled dash afterimage ghosts (built in code): a dash reuses them instead of allocating
+## and freeing a Sprite2D + Tween every time.
+var _afterimage_pool: Array[Sprite2D] = []
 ## Mouse buttons holding an action down: button -> action (MOUSE_ACTIONS).
 var _mouse_held: Dictionary = {}
 
@@ -219,10 +221,8 @@ func shoot():
 		var spread: float = deg_to_rad(float(triple_shot.get("spread_degrees")))
 		angles = [-spread, 0.0, spread]
 	for angle in angles:
-		var laser_instance = laser_scene.instantiate()
-		laser_instance.global_position = muzzle.global_position
-		laser_instance.start(fire_direction.rotated(angle))
-		get_parent().add_child(laser_instance)
+		# Pool the laser instead of instantiate()/queue_free() (PlayerLaserPool autoload).
+		PlayerLaserPool.acquire(get_parent(), muzzle.global_position, fire_direction.rotated(angle))
 
 	await get_tree().create_timer(shoot_timerate, false, false, true).timeout
 	can_shoot = true
@@ -303,10 +303,8 @@ func do_dash(direction: Vector2):
 	dash_sound.play()
 	
 	if dash_particles:
-		var dash_particles_instance = dash_particles.instantiate()
+		var dash_particles_instance = ParticlePool.acquire(dash_particles, get_parent(), global_position)
 		dash_particles_instance.self_modulate = _particle_color()
-		get_parent().add_child(dash_particles_instance)
-		dash_particles_instance.global_position = global_position
 	
 	# Ghost look for exactly as long as the hitbox is off, and a trail of afterimages
 	# (the first one right at the starting point)
@@ -361,7 +359,8 @@ func _spawn_afterimage() -> void:
 	_afterimages_left -= 1
 	if parent == null or sprite.texture == null or not is_inside_tree():
 		return
-	var ghost := Sprite2D.new()
+	# Reuse a pooled ghost instead of allocating a Sprite2D + Tween and freeing them per dash.
+	var ghost: Sprite2D = _take_afterimage()
 	ghost.texture = sprite.texture
 	ghost.material = sprite.material
 	ghost.centered = sprite.centered
@@ -380,7 +379,24 @@ func _spawn_afterimage() -> void:
 	ghost.global_transform = sprite.global_transform
 	var fade: Tween = ghost.create_tween().set_ignore_time_scale(true)
 	fade.tween_property(ghost, "modulate:a", 0.0, dash_afterimage_lifetime).set_ease(Tween.EASE_OUT)
-	fade.tween_callback(ghost.queue_free)
+	fade.tween_callback(_recycle_afterimage.bind(ghost))
+
+## Takes a pooled ghost or makes a new one.
+func _take_afterimage() -> Sprite2D:
+	while not _afterimage_pool.is_empty():
+		var ghost: Sprite2D = _afterimage_pool.pop_back()
+		if is_instance_valid(ghost):
+			return ghost
+	return Sprite2D.new()
+
+## Puts a ghost back in the pool when its fade finishes.
+func _recycle_afterimage(ghost: Sprite2D) -> void:
+	if not is_instance_valid(ghost):
+		return
+	var parent: Node = ghost.get_parent()
+	if parent != null:
+		parent.remove_child(ghost)
+	_afterimage_pool.append(ghost)
 
 func _draw() -> void:
 	if GameManager.show_debug == false:

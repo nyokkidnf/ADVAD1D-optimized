@@ -84,9 +84,7 @@ func spawn_enemy():
 				return
 		
 	if portal_scene != null:
-		var portal_instance = portal_scene.instantiate()
-		call_deferred("add_child", portal_instance)
-		portal_instance.set_deferred("global_position", spawn_position)
+		PortalPool.acquire(portal_scene, self, spawn_position)
 	
 	var enemy_instance = enemy_scene.instantiate()
 	enemy_instance.add_to_group("enemies")
