@@ -141,6 +141,7 @@ func _on_area_entered(area: Area2D) -> void:
 			else:
 				PlayerLaserPool.release(area)
 			GameManager.add_score(200)
+			GameManager.report_enemy_shot()
 		# Only saws the player destroys count (the arena's death zone doesn't)
 		if not area.is_in_group("enemies_death"):
 			AchievementManager.add_stat(&"saws_destroyed")
