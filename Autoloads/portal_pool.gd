@@ -11,12 +11,13 @@ const PORTAL_SCENES: Array[PackedScene] = [
 const PREWARM_PER_SCENE: int = 6
 
 var _available: Dictionary = {}
-var _holder: CanvasItem
+var _holder: Node2D
 
 func _ready() -> void:
 	# Idle portals park here, hidden (AnimatedSprite2D draws whenever visible, so these must
 	# be visible=false to stay out of sight between uses).
-	_holder = CanvasItem.new()
+	# CanvasItem itself is abstract (4.7 rejects .new() on it), so the holder is a Node2D.
+	_holder = Node2D.new()
 	add_child(_holder)
 	for scene in PORTAL_SCENES:
 		var key: String = scene.resource_path

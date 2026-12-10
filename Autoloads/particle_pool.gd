@@ -18,11 +18,12 @@ const BURST_SCENES: Array[PackedScene] = [
 ]
 
 var _available: Dictionary = {}
-var _holder: CanvasItem
+var _holder: Node2D
 
 func _ready() -> void:
 	# Idle bursts park here: emitting is off, so nothing draws, but the buffers stay warm.
-	_holder = CanvasItem.new()
+	# CanvasItem itself is abstract (4.7 rejects .new() on it), so the holder is a Node2D.
+	_holder = Node2D.new()
 	add_child(_holder)
 	for scene in BURST_SCENES:
 		var key: String = scene.resource_path
