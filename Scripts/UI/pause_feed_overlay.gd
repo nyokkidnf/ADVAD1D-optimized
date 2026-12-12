@@ -46,6 +46,12 @@ var _sim_time: float = 0.0
 var _clock: float = 0.0
 var _next_glitch: float = 0.0
 var _glitch_left: float = 0.0
+## What the last drawn frame showed. The overlay only repaints when one of these changes:
+## the old unconditional queue_redraw re-rendered every frame of a paused game, which while
+## paused (clock stopped) is wasted canvas and text work on the weak-hardware target.
+var _last_title: String = ""
+var _last_blink_on: bool = false
+var _last_clock_centis: int = -1
 
 @onready var _sea: ColorRect = $Sea
 
@@ -86,7 +92,16 @@ func _process(delta: float) -> void:
 		_shown_title = _garble(_title)
 		_glitch_left = glitch_time
 		_next_glitch = _clock + randf_range(glitch_interval.x, glitch_interval.y)
-	queue_redraw()
+	# Repaint only on a real change: a glitched title, a flip of the REC blink or a new
+	# hundredth on the clock (which is stopped while paused, so the paused menu idles
+	# between glitches instead of re-rendering the whole overlay sixty times per second).
+	var blink_on: bool = _rec_blink_on()
+	var centis: int = _sim_centis()
+	if _shown_title != _last_title or blink_on != _last_blink_on or centis != _last_clock_centis:
+		_last_title = _shown_title
+		_last_blink_on = blink_on
+		_last_clock_centis = centis
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -103,7 +118,7 @@ func _draw() -> void:
 	x -= 24.0 + _text_width("PAUSED")
 	_draw_text(Vector2(x, baseline), "PAUSED")
 	x -= 5.0 + cap_height
-	if fmod(_clock, rec_blink_time * 2.0) < rec_blink_time:
+	if _rec_blink_on():
 		_draw_glow_rect(Rect2(x, baseline - cap_height, cap_height, cap_height), rec_color)
 	x -= 5.0 + _text_width("SIM")
 	_draw_text(Vector2(x, baseline), "SIM")
@@ -143,10 +158,21 @@ func _text_width(text: String) -> float:
 
 ## T+MM:SS.cc, like the trailer.
 func _clock_text() -> String:
-	var minutes: int = mini(floori(_sim_time / 60.0), 99)
-	var seconds: int = floori(fmod(_sim_time, 60.0))
-	var hundredths: int = floori(fmod(_sim_time, 1.0) * 100.0)
-	return "T+%02d:%02d.%02d" % [minutes, seconds, hundredths]
+	var centis: int = _sim_centis()
+	var minutes: int = mini(floori(centis / 6000.0), 99)
+	var seconds: int = int(centis / 100.0) % 60
+	return "T+%02d:%02d.%02d" % [minutes, seconds, centis % 100]
+
+
+## True while the REC light is in the lit half of its blink cycle (shared with the redraw
+## check, so a blink flip is exactly what forces a repaint).
+func _rec_blink_on() -> bool:
+	return fmod(_clock, rec_blink_time * 2.0) < rec_blink_time
+
+
+## Game time in hundredths of a second: the clock's finest unit, for the redraw check.
+func _sim_centis() -> int:
+	return floori(_sim_time * 100.0)
 
 
 ## The name with a few characters swapped for symbols (never the "ADVAD // " prefix).
